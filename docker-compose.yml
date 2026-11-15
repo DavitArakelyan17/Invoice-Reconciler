@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    # modest tuning for bulk posting (durability settings are NOT relaxed: fsync and synchronous_commit stay on)
+    command: ["postgres", "-c", "shared_buffers=512MB", "-c", "max_wal_size=2GB", "-c", "checkpoint_timeout=15min", "-c", "wal_buffers=16MB"]
+    environment:
+      POSTGRES_DB: reconciler
+      POSTGRES_USER: reconciler
+      POSTGRES_PASSWORD: reconciler
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reconciler -d reconciler"]
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:

@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Reconciler</title>
+<style>
+:root{--bg:#f5f6f8;--panel:#fff;--ink:#16202b;--muted:#5d6b7a;--line:#e1e5ea;--brand:#1f5eff;--brand-ink:#fff;
+--ok:#177a45;--ok-bg:#e3f5ea;--warn:#8a5a00;--warn-bg:#fff1d6;--bad:#a1260d;--bad-bg:#fde7e2;--info:#14566e;--info-bg:#dff1f7;--neutral-bg:#eceff3;--shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141a;--panel:#18202a;--ink:#e8edf2;--muted:#93a1b0;--line:#2a3441;--brand:#6c93ff;--brand-ink:#0b1220;
+--ok:#6fd49a;--ok-bg:#12301f;--warn:#f1c36b;--warn-bg:#35280c;--bad:#ff9a85;--bad-bg:#3b1a13;--info:#7ccbe6;--info-bg:#10303b;--neutral-bg:#222c37;--shadow:none}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.bar{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font-weight:700;letter-spacing:.2px}
+.brand small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav a{padding:7px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:600}
+nav a:hover{background:var(--neutral-bg)}
+nav a.on{background:var(--brand);color:var(--brand-ink)}
+.who{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+h1{font-size:22px;margin:4px 0 14px}
+h2{font-size:16px;margin:0 0 10px}
+.grid{display:grid;gap:14px}
+.cards{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.card .n{font-size:28px;font-weight:700;line-height:1.1}
+.card .l{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:var(--shadow);margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+tbody tr.click{cursor:pointer}
+tbody tr.click:hover{background:var(--neutral-bg)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.AUTO_MATCH,.COMPLETED,.PAID,.MATCHED,.APPROVED,.ok{background:var(--ok-bg);color:var(--ok)}
+.PARTIAL_MATCH,.OVERPAYMENT,.RUNNING,.PARTIALLY_PAID,.info{background:var(--info-bg);color:var(--info)}
+.REVIEW_REQUIRED,.OPEN,.REVIEW,.warn{background:var(--warn-bg);color:var(--warn)}
+.UNMATCHED,.FAILED,.REJECTED,.bad{background:var(--bad-bg);color:var(--bad)}
+.UNRECONCILED,.neutral{background:var(--neutral-bg);color:var(--muted)}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer}
+button.primary{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+textarea{width:100%;min-height:170px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.muted{color:var(--muted)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.bars .b{display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:6px 0}
+.bars .track{background:var(--neutral-bg);border-radius:6px;height:14px;overflow:hidden}
+.bars .fill{height:100%;background:var(--brand)}
+.toast{position:fixed;right:16px;bottom:16px;max-width:420px;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);z-index:50}
+.toast.err{background:var(--bad);color:#fff}
+.drawer-back{position:fixed;inset:0;background:rgba(10,15,25,.45);z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:var(--bg);z-index:21;overflow:auto;padding:18px;box-shadow:-10px 0 40px rgba(0,0,0,.25)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+.pts{display:inline-block;min-width:34px;text-align:right;font-weight:700}
+.pts.neg{color:var(--bad)}.pts.pos{color:var(--ok)}
+.login{max-width:440px;margin:12vh auto}
+.login .card{padding:22px}
+.hint{font-size:13px;color:var(--muted);margin-top:10px}
+.rc{display:inline-block;margin:1px 3px 1px 0;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:var(--neutral-bg);color:var(--ink);cursor:help;white-space:nowrap}
+.rc.good{background:var(--ok-bg);color:var(--ok)}.rc.caution{background:var(--warn-bg);color:var(--warn)}.rc.block{background:var(--bad-bg);color:var(--bad)}
+details.explain{background:var(--info-bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+details.explain summary{cursor:pointer;font-weight:700;color:var(--info)}
+details.explain p,details.explain ul{margin:8px 0 0}details.explain li{margin:3px 0}
+.wrap{white-space:normal;word-break:break-word}
+.sr{position:absolute;left:-9999px}
+@media (max-width:640px){.bars .b{grid-template-columns:110px 1fr 44px}.kv{grid-template-columns:110px 1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+const API = "/api/v1";
+const state = { key: null, role: null };
+try { state.key = sessionStorage.getItem("recon.key"); } catch (e) {}
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (sel, root = document) => root.querySelector(sel);
+const pill = (t, cls) => `<span class="pill ${esc(cls || t)}">${esc(String(t).replace(/_/g, " "))}</span>`;
+const money = (v, c) => v == null ? "" : `${esc(v)} <span class="muted">${esc(c || "")}</span>`;
+const when = s => s ? esc(String(s).replace("T", " ").slice(0, 19)) : "";
+
+function toast(msg, err) {
+  const t = document.createElement("div");
+  t.className = "toast" + (err ? " err" : "");
+  t.setAttribute("role", err ? "alert" : "status");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), err ? 7000 : 3500);
+}
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ "X-API-Key": state.key || "" }, opts.headers || {});
+  const res = await fetch(API + path, Object.assign({}, opts, { headers }));
+  const text = await res.text();
+  let body = null;
+  try { body = text ? JSON.parse(text) : null; } catch (e) { body = { detail: text }; }
+  if (!res.ok) {
+    if (res.status === 401) { logout(true); }
+    const err = new Error((body && (body.detail || body.title)) || res.statusText);
+    err.status = res.status;
+    throw err;
+  }
+  return body;
+}
+const guard = fn => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
+
+function logout(expired) {
+  state.key = null; state.role = null;
+  try { sessionStorage.removeItem("recon.key"); } catch (e) {}
+  if (expired) toast("Session ended: please sign in again", true);
+  render();
+}
+
+async function login(key) {
+  state.key = key;
+  const me = await api("/me");
+  state.role = String(me.role).toLowerCase();
+  try { sessionStorage.setItem("recon.key", key); } catch (e) {}
+  render();
+}
+
+// ------------------------------------------------------------------ explanations
+// kind: good = evidence for the match, caution = reason a human must look, block = reason nothing was posted
+const REASONS = {
+  REF_INVOICE_NO_EXACT: ["good", "Invoice number found in reference", "The payment reference contains the exact invoice number."],
+  REF_INVOICE_NUMERIC_CORE: ["good", "Invoice digits found in reference", "The digits of the invoice number appear in the reference, but the format differs (e.g. missing prefix)."],
+  REF_INVOICE_NO_NEAR: ["good", "Invoice number almost matches", "The reference is one typo away from an invoice number. Weak evidence on its own."],
+  CLIENT_ACCOUNT_KNOWN: ["good", "Payer account is known", "The payer's bank account was already linked to this client."],
+  AMOUNT_EXACT: ["good", "Amount equals invoice", "The paid amount equals the outstanding amount in the same currency."],
+  AMOUNT_PARTIAL: ["good", "Partial payment", "The amount is smaller than the outstanding amount; the invoice stays partly open."],
+  AMOUNT_FX_WITHIN_TOLERANCE: ["good", "Amount fits after currency conversion", "Payment and invoice use different currencies; the converted amount is within the allowed tolerance."],
+  AMOUNT_EXCEEDS_OUTSTANDING: ["caution", "Paid more than owed", "The payment is bigger than the invoice; the rest is kept as client credit (overpayment)."],
+  NAME_EXACT_NORM: ["good", "Payer name matches", "The payer name equals the client name after removing case, punctuation and legal suffixes (Ltd, SA ...)."],
+  NAME_FUZZY: ["caution", "Payer name is similar", "The payer name is close to the client name but not identical (Jaro-Winkler similarity). Weaker evidence."],
+  DATE_IN_WINDOW: ["good", "Date is plausible", "The payment date is between the invoice issue date and a grace period after the due date."],
+  DATE_BEFORE_ISSUE: ["caution", "Paid before invoice existed", "The payment is dated before the invoice was issued. Points are subtracted."],
+  DATE_LATE: ["caution", "Paid long after due date", "The payment is later than the allowed grace period. Points are subtracted."],
+  MULTI_INVOICE_SUBSET: ["good", "Pays several invoices", "The amount equals the sum of a unique set of open invoices of the same client."],
+  MULTI_INVOICE_PROPOSAL: ["caution", "Possible multi-invoice payment", "A combination of invoices fits the amount, but a human must confirm it."],
+  MULTI_INVOICE_AMBIGUOUS: ["caution", "Several invoice combinations fit", "More than one set of invoices adds up to the amount, so the system will not guess."],
+  AMBIGUOUS_CANDIDATES: ["caution", "Two invoices look equally good", "The best invoice does not beat the runner-up by the required margin, so a human decides."],
+  BELOW_AUTO_THRESHOLD: ["caution", "Score below auto-match limit", "The evidence is positive but the score is under the automatic threshold (75)."],
+  INSUFFICIENT_INDEPENDENT_SIGNALS: ["caution", "Not enough independent evidence", "Auto-match needs at least two different kinds of evidence (reference, account, amount, name, date)."],
+  NO_STRONG_SIGNAL: ["caution", "No strong evidence", "No reference, account or exact amount supports the match."],
+  CONFLICTING_EVIDENCE: ["block", "Evidence contradicts itself", "Some signals support a match and others contradict it, so it is never auto-posted."],
+  LOW_SCORE: ["block", "Score too low", "Below the review threshold (50): not even worth a human look."],
+  NO_CANDIDATE: ["block", "No open invoice to match", "The client has no open invoice in a comparable currency."],
+  CLIENT_UNRESOLVED: ["block", "Client could not be identified", "Neither the payer account nor the name identified a known client."],
+  AMBIGUOUS_CLIENT: ["block", "Several clients fit", "The payer could be more than one client."],
+  CLIENT_CONFLICT: ["block", "Client signals disagree", "The account points to one client and the name to another."],
+  CURRENCY_MISMATCH: ["block", "Currency differs, no conversion", "Payment currency differs from every open invoice and no exchange rate may be used, so nothing is matched silently."],
+  FX_RATE_MISSING: ["block", "No exchange rate available", "A currency conversion would be needed but no valid rate exists."],
+  FX_AMOUNT_MISMATCH: ["caution", "Converted amount does not fit", "After conversion the amount is outside the tolerance."],
+  FX_DIFFERENCE_WITHIN_TOLERANCE: ["good", "Small conversion difference", "The conversion difference is inside the tolerance."],
+  FX_OVERPAYMENT: ["caution", "Overpaid after conversion", "More than owed after currency conversion."],
+  NEGATIVE_AMOUNT: ["block", "Money going out (refund/fee)", "Negative bank lines are not matched to invoices automatically."],
+  ALLOCATION_CONFLICT: ["block", "Invoice already changed", "Another payment took the invoice first; the posting was rolled back safely."],
+  CANDIDATE_CAP_HIT: ["caution", "Many candidate invoices", "Only the 20 most promising invoices were scored."],
+  ENGINE_ERROR: ["block", "Internal error", "The engine failed on this payment; it is left for a human."]
+};
+const reasonInfo = c => REASONS[c] || ["", String(c).replace(/_/g, " ").toLowerCase(), "No description available."];
+const reasonsHtml = codes => (codes || []).map(c => { const [k, label, text] = reasonInfo(c); return `<span class="rc ${k}" title="${esc(c + ": " + text)}">${esc(label)}</span>`; }).join("") || `<span class="muted">none</span>`;
+const glossary = codes => `<details class="explain"><summary>What do these reasons mean?</summary><ul>${[...new Set(codes)].map(c => { const [k, label, text] = reasonInfo(c); return `<li><span class="rc ${k}">${esc(label)}</span> <span class="mono">${esc(c)}</span> - ${esc(text)}</li>`; }).join("")}</ul><p class="muted">Green = evidence for the match, yellow = a human should look, red = reason nothing was posted. Hover over a reason for its description.</p></details>`;
+const explain = (title, body) => `<details class="explain" open><summary>${esc(title)}</summary>${body}</details>`;
+const OUTCOME_TEXT = { AUTO_MATCH: "payment was matched and posted automatically", PARTIAL_MATCH: "paid part of an invoice; posted", OVERPAYMENT: "paid more than owed; invoice closed, extra kept as client credit", REVIEW_REQUIRED: "not sure enough, a human must decide in the Review queue", UNMATCHED: "no safe match; nothing posted" };
+
+// ------------------------------------------------------------------ layout
+const TABS = [["overview", "Overview"], ["import", "Import"], ["decisions", "Decisions"], ["review", "Review queue"], ["clients", "Clients"], ["audit", "Audit trail"]];
+const can = { operator: () => state.role === "operator", reviewer: () => state.role === "reviewer" };
+
+function render() {
+  const app = $("#app");
+  if (!state.key || !state.role) { renderLogin(app); return; }
+  const route = (location.hash.replace(/^#\/?/, "").split("?")[0]) || "overview";
+  app.innerHTML = `
+  <header><div class="bar">
+    <div class="brand">Invoice Reconciler<small>automated B2B payment matching</small></div>
+    <nav aria-label="Sections">${TABS.map(([id, label]) => `<a href="#/${id}" class="${route === id ? "on" : ""}">${label}</a>`).join("")}</nav>
+    <div class="who">Signed in as ${pill(state.role.toUpperCase(), "neutral")} <button id="logout">Sign out</button></div>
+  </div></header>
+  <main id="view" tabindex="-1"></main>`;
+  $("#logout").onclick = () => logout(false);
+  const view = $("#view");
+  const pages = { overview, import: importPage, decisions, review, clients, audit };
+  (pages[route] || overview)(view).catch(e => { view.innerHTML = `<div class="panel">Could not load this page: ${esc(e.message)}</div>`; });
+}
+
+function renderLogin(app) {
+  app.innerHTML = `<div class="login"><div class="card">
+    <h1>Invoice Reconciler</h1>
+    <p class="muted">Sign in with an API key. The key decides the role: <b>operator</b> imports data and starts runs, <b>reviewer</b> resolves review cases, <b>auditor</b> is read-only.</p>
+    <form id="f" class="row" style="margin-top:14px">
+      <label class="sr" for="k">API key</label>
+      <input id="k" type="password" placeholder="API key" autocomplete="off" style="flex:1" required>
+      <button class="primary">Sign in</button>
+    </form>
+    <p class="hint">Development keys: dev-operator-key, dev-reviewer-key, dev-auditor-key.</p>
+  </div></div>`;
+  $("#f").onsubmit = ev => { ev.preventDefault(); login($("#k").value.trim()).catch(e => { state.key = null; toast(e.status === 401 ? "Invalid API key" : e.message, true); }); };
+  $("#k").focus();
+}
+
+// ------------------------------------------------------------------ overview
+async function overview(view) {
+  const [sum, runs] = await Promise.all([api("/summary"), api("/runs?limit=8")]);
+  const pick = hashParam("outrun");
+  const latest = runs.find(r => String(r.id) === pick) || runs.find(r => Number(r.auto_count) + Number(r.review_count) > 0) || runs[0];
+  let outcomes = [];
+  if (latest) outcomes = (await api("/runs/" + latest.id)).outcomes || [];
+  const max = Math.max(1, ...outcomes.map(o => Number(o.n)));
+  view.innerHTML = `
+  <h1>Overview</h1>
+  ${explain("How to read this page", `<p>A <b>run</b> reconciles every bank payment that is still <i>unreconciled</i>: it scores each payment against the open invoices of the right client and either posts it, sends it to a human, or leaves it unmatched.</p>
+  <ul><li><b>Run #1</b> normally processes all payments (the "Payments" column).</li>
+  <li><b>Later runs</b> only look at what is still unreconciled: payments that were matched or are waiting in the review queue are not touched again. So a repeated run with the same data shows a small number, and posting the same payment twice is impossible (idempotent).</li>
+  <li><b>Seconds</b> = duration of the run. <b>Invariants clean</b> = after the run, database checks confirmed every ledger balance equals the invoice's outstanding amount and no money was lost or created.</li>
+  <li>The bars below show the outcomes of one run; use the selector to compare runs.</li></ul>`)}
+  <div class="grid cards">
+    <div class="card"><div class="n">${esc(sum.clients)}</div><div class="l">clients</div></div>
+    <div class="card"><div class="n">${esc(sum.open_invoices)}</div><div class="l">open invoices (${esc(sum.paid_invoices)} paid)</div></div>
+    <div class="card"><div class="n">${esc(sum.payments)}</div><div class="l">bank payments (${esc(sum.matched_payments)} matched, ${esc(sum.unreconciled_payments)} waiting)</div></div>
+    <div class="card"><div class="n">${esc(sum.open_review_cases)}</div><div class="l">open review cases</div></div>
+    <div class="card"><div class="n">${esc(sum.allocations)}</div><div class="l">allocations posted</div></div>
+  </div>
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Reconciliation runs</h2>
+      <button id="start" class="primary" ${can.operator() ? "" : "disabled title='Operator role required'"}>Start reconciliation run</button>
+    </div>
+    <div id="runmsg" class="muted" style="margin:8px 0" aria-live="polite"></div>
+    <div class="scroll"><table><thead><tr><th>Run</th><th>Status</th><th>Started</th><th class="num">Seconds</th><th class="num">Payments</th><th class="num">Auto</th><th class="num">Review</th><th class="num">Unmatched</th><th>Invariants</th></tr></thead><tbody>
+    ${runs.length ? runs.map(r => `<tr class="click" data-run="${esc(r.id)}"><td>#${esc(r.id)}</td><td>${pill(r.status)}</td><td>${when(r.started_at)}</td><td class="num">${r.duration_seconds != null ? Number(r.duration_seconds).toFixed(1) : ""}</td><td class="num">${esc(r.payments_total ?? "")}</td><td class="num">${esc(r.auto_count ?? "")}</td><td class="num">${esc(r.review_count ?? "")}</td><td class="num">${esc(r.unmatched_count ?? "")}</td><td>${r.invariants_ok == null ? "" : r.invariants_ok ? pill("clean", "ok") : pill("VIOLATED", "bad")}</td></tr>`).join("") : `<tr><td colspan="9" class="muted">No run yet. Import bank statements, then start a run.</td></tr>`}
+    </tbody></table></div>
+  </div>
+  ${latest ? `<div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Outcomes of run #${esc(latest.id)}</h2>
+    <label>Show run <select id="outsel">${runs.map(r => `<option value="${esc(r.id)}" ${r.id === latest.id ? "selected" : ""}>#${esc(r.id)}</option>`).join("")}</select></label></div><div class="bars" style="margin-top:10px">
+    ${outcomes.map(o => `<div class="b"><div>${pill(o.outcome)}</div><div class="track"><div class="fill" style="width:${(100 * Number(o.n) / max).toFixed(1)}%"></div></div><div class="num">${esc(o.n)}</div></div>`).join("")}
+  </div><ul class="muted" style="margin:10px 0 0;padding-left:18px">${outcomes.map(o => `<li>${pill(o.outcome)} ${esc(OUTCOME_TEXT[o.outcome] || "")}</li>`).join("")}</ul><p class="hint">Click a run in the table to see its decisions.</p></div>` : ""}`;
+  const os = $("#outsel", view); if (os) os.onchange = () => { location.hash = "#/overview?outrun=" + os.value; };
+  view.querySelectorAll("tr[data-run]").forEach(tr => tr.onclick = () => { location.hash = "#/decisions?run=" + tr.dataset.run; });
+  const start = $("#start", view);
+  start.onclick = guard(async () => {
+    start.disabled = true;
+    const r = await api("/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    $("#runmsg", view).textContent = `Run #${r.id} started ...`;
+    await pollRun(r.id, view);
+  });
+  const running = runs.find(r => r.status === "RUNNING");
+  if (running) { start.disabled = true; pollRun(running.id, view); }
+}
+
+async function pollRun(id, view) {
+  const msg = $("#runmsg", view);
+  for (let i = 0; i < 1200; i++) {
+    const r = await api("/runs/" + id);
+    if (!$("#runmsg")) return;
+    if (r.status !== "RUNNING") { toast(`Run #${id} ${r.status.toLowerCase()}`, r.status !== "COMPLETED"); overview(view); return; }
+    $("#runmsg").textContent = `Run #${id} is running ... ${Number(r.duration_seconds).toFixed(0)} s`;
+    await new Promise(res => setTimeout(res, 1000));
+  }
+}
+
+// ------------------------------------------------------------------ import
+const BANK_HEADER = "statement_account,bank_txn_id,booking_date,value_date,amount,currency,payer_account,payer_name,reference";
+const INVOICE_HEADER = "client_code,invoice_no,issue_date,due_date,amount,currency";
+
+async function importPage(view) {
+  view.innerHTML = `
+  <h1>Import</h1>
+  ${explain("How importing works", `<p>Invoices come from the accounting system, payments from the bank. Both are imported as CSV; nothing is matched until you start a run on the Overview page.</p>
+  <ul><li>Importing the <b>same bank file twice</b> does nothing (file fingerprint); a repeated bank transaction id is skipped as a duplicate.</li>
+  <li>Invalid rows (bad date, too many decimals, unknown currency ...) are <b>rejected with a reason</b>, never silently repaired.</li>
+  <li>Amounts are exact decimals in the currency's minor units; there is no rounding.</li></ul>`)}
+  <div class="panel">
+    <h2>Try it with generated sample files</h2>
+    <p class="muted">Creates 3 new invoices for existing clients and a bank statement with four lines: one clear match, one with a misspelled payer name and no reference, one unknown payer, and one deliberately broken line. Then: 1) import the invoices, 2) import the bank statement, 3) go to Overview and start a run, 4) look at Decisions and the Review queue.</p>
+    <div class="row"><button id="gen" ${can.operator() ? "" : "disabled title='Operator role required'"}>Generate sample files</button><span id="genmsg" class="muted"></span></div>
+  </div>
+  <div class="panel">
+    <h2>Bank statement (CSV)</h2>
+    <p class="muted">Header: <span class="mono">${BANK_HEADER}</span>. Uploading the same file twice does nothing; a repeated bank transaction id is skipped as a duplicate.</p>
+    <div class="row" style="margin:10px 0"><input type="file" id="bf" accept=".csv,text/csv,text/plain" aria-label="Choose bank CSV file"> <span class="muted">or paste below</span></div>
+    <textarea id="bt" spellcheck="false" aria-label="Bank CSV text" placeholder="${BANK_HEADER}"></textarea>
+    <div class="row" style="margin-top:10px"><button id="bgo" class="primary" ${can.operator() ? "" : "disabled title='Operator role required'"}>Import bank statement</button></div>
+    <div id="bout" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+    <h2>Invoices (CSV)</h2>
+    <p class="muted">Header: <span class="mono">${INVOICE_HEADER}</span>. Clients must exist. Rejected rows are listed with the reason.</p>
+    <div class="row" style="margin:10px 0"><input type="file" id="if" accept=".csv,text/csv,text/plain" aria-label="Choose invoice CSV file"></div>
+    <textarea id="it" spellcheck="false" aria-label="Invoice CSV text" placeholder="${INVOICE_HEADER}"></textarea>
+    <div class="row" style="margin-top:10px"><button id="igo" class="primary" ${can.operator() ? "" : "disabled title='Operator role required'"}>Import invoices</button></div>
+    <div id="iout" aria-live="polite"></div>
+  </div>`;
+  const wire = (fileId, textId) => $(fileId).onchange = ev => { const f = ev.target.files[0]; if (f) f.text().then(t => { $(textId).value = t; $(textId).dataset.name = f.name; }); };
+  wire("#bf", "#bt"); wire("#if", "#it");
+  $("#gen").onclick = guard(async () => {
+    const cl = await api("/clients?limit=1000");
+    if (cl.length < 3) { toast("Need at least 3 clients", true); return; }
+    const iso = d => d.toISOString().slice(0, 10), day = n => iso(new Date(Date.now() + n * 864e5));
+    const tag = Date.now().toString(36).toUpperCase();
+    const inv = [[cl[0], "DEMO-" + tag + "-1", "1250.00"], [cl[1], "DEMO-" + tag + "-2", "830.50"], [cl[2], "DEMO-" + tag + "-3", "2100.00"]];
+    $("#it").value = INVOICE_HEADER + "\n" + inv.map(([c, no, amt]) => [c.code, no, day(-10), day(20), amt, "EUR"].join(",")).join("\n") + "\n";
+    const typo = n => n.length > 4 ? n.slice(0, 2) + n.slice(3, 2 + 1) + n.slice(2, 3) + n.slice(4) : n;
+    const acct = "DEMO-STMT-" + tag, t = day(0);
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    $("#bt").value = BANK_HEADER + "\n" + [
+      [acct, "T" + tag + "1", t, t, "1250.00", "EUR", "", q(cl[0].legal_name), inv[0][1]],
+      [acct, "T" + tag + "2", t, t, "830.50", "EUR", "", q(typo(cl[1].legal_name)), ""],
+      [acct, "T" + tag + "3", t, t, "77.00", "EUR", "", q("Unknown Trading Co"), "thanks"],
+      [acct, "T" + tag + "4", "2026-13-45", t, "10.00", "EUR", "", q("Broken Row Ltd"), ""]
+    ].map(r => r.join(",")).join("\n") + "\n";
+    $("#bt").dataset.name = "sample-statement-" + tag + ".csv";
+    $("#genmsg").textContent = "Filled both text boxes below. Import the invoices first, then the bank statement.";
+  });
+  const show = (el, obj) => { $(el).innerHTML = `<div class="kv" style="margin-top:12px">${Object.entries(obj).map(([k, v]) => `<div>${esc(k)}</div><div>${esc(typeof v === "object" ? JSON.stringify(v) : v)}</div>`).join("")}</div>`; };
+  $("#bgo").onclick = guard(async () => {
+    const t = $("#bt").value; if (!t.trim()) { toast("Paste or choose a CSV first", true); return; }
+    const name = encodeURIComponent($("#bt").dataset.name || "upload.csv");
+    const s = await api("/bank-imports?fileName=" + name, { method: "POST", headers: { "Content-Type": "text/csv" }, body: t });
+    show("#bout", s); toast("Bank statement processed");
+    if (s.batchId != null && (s.rejected > 0 || s.duplicates > 0)) {
+      const rej = await api(`/bank-imports/${s.batchId}/rejects`);
+      if (rej.length) $("#bout").insertAdjacentHTML("beforeend", `<div class="scroll"><table style="margin-top:10px"><thead><tr><th>Line</th><th>Status</th><th>Reason</th></tr></thead><tbody>${rej.map(r => `<tr><td>${esc(r.line_no)}</td><td>${pill(r.parse_status)}</td><td>${esc(r.reject_reason)}</td></tr>`).join("")}</tbody></table></div>`);
+    }
+  });
+  $("#igo").onclick = guard(async () => {
+    const t = $("#it").value; if (!t.trim()) { toast("Paste or choose a CSV first", true); return; }
+    const s = await api("/invoices/import", { method: "POST", headers: { "Content-Type": "text/csv" }, body: t });
+    show("#iout", s); toast("Invoices processed");
+  });
+}
+
+// ------------------------------------------------------------------ decisions
+function hashParam(name) { const m = location.hash.match(new RegExp("[?&]" + name + "=([^&]*)")); return m ? decodeURIComponent(m[1]) : ""; }
+
+async function decisions(view) {
+  const runs = await api("/runs?limit=30");
+  const runId = hashParam("run") || (runs[0] ? String(runs[0].id) : "");
+  const outcome = hashParam("outcome");
+  const list = runId ? await api(`/decisions?runId=${encodeURIComponent(runId)}${outcome ? "&outcome=" + outcome : ""}&limit=500`) : [];
+  const allCodes = [...new Set(list.flatMap(d => d.reason_codes || []))];
+  view.innerHTML = `
+  <h1>Decisions</h1>
+  ${explain("What is a decision?", `<p>For every bank payment the engine records one <b>decision</b>: what it concluded and why. Nothing is overwritten: even a human override creates a new decision.</p>
+  <ul><li><b>Score</b> (0-100): sum of evidence points (reference, account, amount, name, date). <b>Band</b>: HIGH (75+, may auto-post), MEDIUM (50-74, human review), LOW (below 50).</li>
+  <li><b>Invoice</b>: the invoice the payment was matched to (or the best suggestion).</li>
+  <li><b>Credit left</b>: part of the payment that no invoice could absorb (overpayment), or the whole payment when nothing was matched.</li>
+  <li>Click a row to see the evidence, point by point, and the money that was allocated.</li></ul>`)}
+  <div class="row">
+    <label>Run <select id="fr">${runs.map(r => `<option value="${esc(r.id)}" ${String(r.id) === runId ? "selected" : ""}>#${esc(r.id)} (${esc(r.status.toLowerCase())})</option>`).join("") || "<option value=''>no runs</option>"}</select></label>
+    <label>Outcome <select id="fo"><option value="">all</option>${["AUTO_MATCH", "PARTIAL_MATCH", "OVERPAYMENT", "REVIEW_REQUIRED", "UNMATCHED"].map(o => `<option ${o === outcome ? "selected" : ""}>${o}</option>`).join("")}</select></label>
+    <span class="muted">${list.length} shown (max 500)</span>
+  </div>
+  <div class="panel scroll"><table><thead><tr><th>#</th><th>Payment</th><th>Outcome</th><th class="num">Score</th><th>Band</th><th>Invoice</th><th>Reasons</th><th class="num">Credit left</th></tr></thead><tbody>
+  ${list.map(d => `<tr class="click" data-id="${esc(d.id)}"><td>${esc(d.id)}</td><td>${esc(d.payment_id)}</td><td>${pill(d.outcome)}</td><td class="num">${esc(d.score)}</td><td>${esc(d.band)}</td><td>${esc(d.primary_invoice_id ?? "")}</td><td>${reasonsHtml(d.reason_codes)}</td><td class="num">${Number(d.credit_remaining_minor) ? money(d.credit_remaining, d.currency) : ""}</td></tr>`).join("") || `<tr><td colspan="8" class="muted">Nothing to show.</td></tr>`}
+  </tbody></table></div>${glossary(allCodes)}`;
+  const go = () => { location.hash = `#/decisions?run=${$("#fr").value}${$("#fo").value ? "&outcome=" + $("#fo").value : ""}`; };
+  $("#fr").onchange = go; $("#fo").onchange = go;
+  view.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => openDecision(tr.dataset.id));
+}
+
+async function decisionHtml(id) {
+  const d = await api("/decisions/" + id);
+  const byInvoice = {};
+  (d.evidence || []).forEach(e => { (byInvoice[e.invoice_id ?? "payment"] = byInvoice[e.invoice_id ?? "payment"] || []).push(e); });
+  const evidence = Object.entries(byInvoice).map(([inv, items]) => {
+    const total = items.reduce((s, e) => s + Number(e.points), 0);
+    return `<h2 style="margin-top:14px">${inv === "payment" ? "Payment-level evidence" : "Invoice " + esc(inv)} <span class="muted">(sum ${total} points)</span></h2>
+    <div class="scroll"><table><thead><tr><th>Rule</th><th class="num">Points</th><th>Detail</th></tr></thead><tbody>
+    ${items.map(e => `<tr><td>${reasonsHtml([e.rule_code])}<div class="mono muted">${esc(e.rule_code)}</div></td><td class="num"><span class="pts ${Number(e.points) < 0 ? "neg" : Number(e.points) > 0 ? "pos" : ""}">${Number(e.points) > 0 ? "+" : ""}${esc(e.points)}</span></td><td class="mono">${esc(Object.entries(e.detail || {}).map(([k, v]) => k + "=" + v).join("  "))}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  }).join("");
+  const alloc = (d.allocations || []).length ? `<h2 style="margin-top:14px">Allocations posted</h2><div class="scroll"><table><thead><tr><th>Invoice</th><th class="num">From payment</th><th class="num">Applied to invoice</th><th>FX rate</th></tr></thead><tbody>
+    ${d.allocations.map(a => `<tr><td>${esc(a.invoice_id)}</td><td class="num">${money(a.payment_amount, a.payment_currency)}</td><td class="num">${money(a.invoice_amount, a.invoice_currency)}</td><td>${esc(a.fx_rate_id ?? "")}</td></tr>`).join("")}</tbody></table></div>` : "";
+  return `<div class="kv">
+      <div>Decision</div><div>#${esc(d.id)} in run #${esc(d.run_id ?? "-")}</div>
+      <div>Outcome</div><div>${pill(d.outcome)}</div>
+      <div>Score</div><div>${esc(d.score)} (${esc(d.band)}), runner-up ${esc(d.runner_up_score)}</div>
+      <div>Reasons</div><div>${reasonsHtml(d.reason_codes)}</div>
+      <div>Payment</div><div>${esc(d.payment_id)}</div>
+      <div>Suggested invoice</div><div>${esc(d.primary_invoice_id ?? "none")}</div>
+      <div>Credit remaining</div><div>${money(d.credit_remaining, d.currency)}</div>
+      <div>Decided by</div><div>${esc(d.decided_by)} at ${when(d.created_at)}</div></div>${evidence}${alloc}`;
+}
+
+function drawer(html) {
+  closeDrawer();
+  const back = document.createElement("div"); back.className = "drawer-back"; back.id = "dback"; back.onclick = closeDrawer;
+  const d = document.createElement("aside"); d.className = "drawer"; d.id = "drawer"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true");
+  d.innerHTML = `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Details</h1><button id="dclose">Close</button></div><div id="dbody" style="margin-top:12px">${html}</div>`;
+  document.body.append(back, d);
+  $("#dclose").onclick = closeDrawer; $("#dclose").focus();
+  return d;
+}
+function closeDrawer() { ["dback", "drawer"].forEach(i => { const e = document.getElementById(i); if (e) e.remove(); }); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+const openDecision = guard(async id => { drawer(await decisionHtml(id)); });
+
+// ------------------------------------------------------------------ review
+async function review(view) {
+  const status = hashParam("status") || "OPEN";
+  const list = await api(`/review-cases?status=${status}&limit=300`);
+  const rCodes = [...new Set(list.flatMap(c => c.reason_codes || []))];
+  view.innerHTML = `
+  <h1>Review queue</h1>
+  ${explain("What is this queue?", `<p>The engine only posts money automatically when the evidence is strong, independent and clearly better than the runner-up. Everything else lands here for a <b>reviewer</b>.</p>
+  <ul><li><b>Score</b> and <b>Suggested</b> (invoice id) are the engine's best guess. A case with score 0 has no suggestion at all (for example a foreign currency or a refund).</li>
+  <li>Click a case to see the evidence, then <b>approve</b> the suggestion, <b>reject</b> it, or <b>allocate manually</b> to chosen invoices.</li>
+  <li>Every resolution is recorded as a new decision with your note, and appears in the audit trail.</li></ul>`)}
+  <div class="row"><label>Status <select id="fs">${["OPEN", "RESOLVED"].map(s => `<option ${s === status ? "selected" : ""}>${s}</option>`).join("")}</select></label>
+  <span class="muted">${list.length} case(s)</span>${can.reviewer() ? "" : `<span class="muted">You can look, but only the reviewer role can resolve cases.</span>`}</div>
+  <div class="panel scroll"><table><thead><tr><th>Case</th><th>Payer</th><th>Reference</th><th class="num">Amount</th><th class="num">Score</th><th>Suggested</th><th>Reasons</th></tr></thead><tbody>
+  ${list.map(c => `<tr class="click" data-id="${esc(c.id)}"><td>${esc(c.id)}</td><td>${esc(c.payer_name)}</td><td>${esc(c.reference_text)}</td><td class="num">${money(c.amount, c.currency)}</td><td class="num">${esc(c.score)}</td><td>${esc(c.primary_invoice_id ?? "")}</td><td>${reasonsHtml(c.reason_codes)}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">No cases.</td></tr>`}
+  </tbody></table></div>${glossary(rCodes)}`;
+  $("#fs").onchange = () => { location.hash = "#/review?status=" + $("#fs").value; };
+  view.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => openCase(list.find(c => String(c.id) === tr.dataset.id)));
+}
+
+const openCase = guard(async c => {
+  const body = await decisionHtml(c.decision_id);
+  const open = c.status === "OPEN" && can.reviewer();
+  const head = `<div class="kv" style="margin-bottom:14px"><div>Case</div><div>#${esc(c.id)} ${pill(c.status)}</div><div>Payer</div><div>${esc(c.payer_name)}</div>
+    <div>Reference</div><div>${esc(c.reference_text)}</div><div>Amount</div><div>${money(c.amount, c.currency)} (unallocated ${money(c.unallocated, c.currency)})</div></div>`;
+  const actions = !open ? "" : `<div class="panel" style="margin-top:16px"><h2>Resolve</h2>
+    <label class="muted" for="rn">Note (kept in the audit trail)</label><input id="rn" style="width:100%;margin:4px 0 12px" placeholder="why this decision">
+    <div class="row">
+      <button id="ra" class="primary" ${c.primary_invoice_id ? "" : "disabled title='No suggested invoice'"}>Approve suggested invoice ${esc(c.primary_invoice_id ?? "")}</button>
+      <button id="rr" class="danger">Reject (leave unmatched)</button></div>
+    <h2 style="margin-top:16px">Manual allocation</h2>
+    <p class="muted" style="margin:0 0 8px">One line per invoice: invoice id, then amount in the invoice currency (empty = as much as possible).</p>
+    <div id="rows"></div><div class="row" style="margin-top:8px"><button id="addrow">Add invoice</button><button id="rm">Allocate manually</button></div></div>`;
+  const d = drawer(head + body + actions);
+  if (!open) return;
+  const rows = $("#rows", d);
+  const addRow = () => rows.insertAdjacentHTML("beforeend", `<div class="row" style="margin-bottom:6px"><input class="ri" inputmode="numeric" placeholder="invoice id" style="width:130px" aria-label="Invoice id"><input class="ra" inputmode="decimal" placeholder="amount" style="width:150px" aria-label="Amount"></div>`);
+  addRow(); $("#addrow", d).onclick = addRow;
+  const send = guard(async payload => {
+    const r = await api(`/review-cases/${c.id}/resolution`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ note: $("#rn", d).value }, payload)) });
+    toast("Case resolved (decision #" + r.decisionId + ")"); closeDrawer(); review($("#view"));
+  });
+  $("#ra", d).onclick = () => send({ action: "APPROVE_CANDIDATE", invoiceId: c.primary_invoice_id });
+  $("#rr", d).onclick = () => send({ action: "REJECT" });
+  $("#rm", d).onclick = () => {
+    const allocations = [...rows.querySelectorAll(".row")].map(r => ({ invoiceId: Number($(".ri", r).value), amount: $(".ra", r).value.trim() || null })).filter(a => a.invoiceId);
+    if (!allocations.length) { toast("Enter at least one invoice id", true); return; }
+    send({ action: "MANUAL_ALLOCATE", allocations });
+  };
+});
+
+// ------------------------------------------------------------------ clients
+async function clients(view) {
+  const list = await api("/clients?limit=1000");
+  view.innerHTML = `<h1>Clients</h1>
+  <div class="row"><label class="sr" for="q">Search</label><input id="q" placeholder="Search by code or name" style="min-width:260px"><span class="muted" id="cnt"></span></div>
+  <div class="panel scroll"><table><thead><tr><th>Code</th><th>Name</th><th class="num">Invoices (all)</th></tr></thead><tbody id="cl"></tbody></table></div>`;
+  const draw = () => {
+    const q = $("#q").value.toLowerCase();
+    const rows = list.filter(c => (c.code + " " + c.legal_name).toLowerCase().includes(q));
+    $("#cnt").textContent = rows.length + " client(s)";
+    $("#cl").innerHTML = rows.slice(0, 300).map(c => `<tr class="click" data-id="${esc(c.id)}"><td>${esc(c.code)}</td><td>${esc(c.legal_name)}</td><td class="num">${esc(c.invoices)}</td></tr>`).join("");
+    view.querySelectorAll("#cl tr").forEach(tr => tr.onclick = () => openClient(list.find(c => String(c.id) === tr.dataset.id)));
+  };
+  $("#q").oninput = draw; draw();
+}
+
+const openClient = guard(async c => {
+  const [b, all] = await Promise.all([api(`/clients/${c.id}/balance`), api(`/invoices?clientId=${c.id}&limit=1000`)]);
+  const d = drawer(`<div class="kv"><div>Client</div><div>${esc(c.code)} - ${esc(c.legal_name)}</div></div>
+    <h2 style="margin-top:14px">Balance by currency</h2>
+    <div class="scroll"><table><thead><tr><th>Currency</th><th class="num">Outstanding</th><th class="num">Credit</th></tr></thead><tbody>
+    ${b.balances.map(x => `<tr><td>${esc(x.currency)}</td><td class="num">${esc(x.outstanding)}</td><td class="num">${esc(x.credit)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No open balance.</td></tr>`}</tbody></table></div>
+    <h2 style="margin-top:14px">All invoices of this client</h2>
+    <p class="muted" style="margin:0 0 6px">PAID = fully settled (outstanding 0). OPEN / PARTIALLY PAID still need money. Credit above is money paid in excess.</p>
+    <div class="scroll"><table><thead><tr><th>Invoice</th><th>Due</th><th class="num">Original</th><th class="num">Outstanding</th><th>Status</th></tr></thead><tbody>
+    ${all.map(i => `<tr class="click" data-id="${esc(i.id)}"><td>${esc(i.invoice_no)}</td><td>${esc(i.due_date)}</td><td class="num">${money(i.original, i.currency)}</td><td class="num">${money(i.outstanding, i.currency)}</td><td>${pill(i.status)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">This client has no invoices.</td></tr>`}</tbody></table></div>
+    <p class="hint">Click an invoice to see its ledger (every posting, with the outstanding amount after it).</p><div id="led"></div>`);
+  d.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = guard(async () => {
+    const led = await api(`/invoices/${tr.dataset.id}/ledger`);
+    $("#led", d).innerHTML = `<h2>Ledger of invoice ${esc(tr.dataset.id)}</h2><div class="scroll"><table><thead><tr><th>Entry</th><th>Type</th><th class="num">Amount</th><th class="num">Outstanding after</th><th>When</th></tr></thead><tbody>
+      ${led.map(l => `<tr><td>${esc(l.id)}</td><td>${esc(l.entry_type)}</td><td class="num">${money(l.amount, l.currency)}</td><td class="num">${money(l.outstanding_after, l.currency)}</td><td>${when(l.created_at)}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No entries yet.</td></tr>`}</tbody></table></div>`;
+  }));
+});
+
+// ------------------------------------------------------------------ audit
+async function audit(view) {
+  const type = hashParam("type");
+  const list = await api(`/audit-events?limit=200${type ? "&entityType=" + encodeURIComponent(type) : ""}`);
+  view.innerHTML = `<h1>Audit trail</h1>
+  ${explain("What is the audit trail?", `<p>Every important action is written here as an event: who did it (<b>actor</b>: engine, operator, reviewer, system), what happened, to which record, and in which run. The table is <b>append-only</b>: the database itself rejects updates and deletes, so history cannot be rewritten.</p>
+  <ul><li><b>RUN_STARTED / RUN_FINISHED</b>: a reconciliation run began / ended (with status and whether the invariant checks were clean).</li>
+  <li><b>DECISION_RECORDED</b>: the engine decided on a payment (score, outcome, reasons, number of allocations).</li>
+  <li><b>IMPORT / REVIEW events</b>: file imports and human resolutions, with the reviewer's note.</li>
+  <li>Use the filter to show only one kind of record. Newest events first.</li></ul>`)}
+  <div class="row"><label>Entity <select id="ft"><option value="">all</option>${["match_decision", "bank_import_batch", "invoice", "client", "review_case", "reconciliation_run"].map(t => `<option ${t === type ? "selected" : ""}>${t}</option>`).join("")}</select></label><span class="muted">${list.length} newest events</span></div>
+  <div class="panel scroll"><table><thead><tr><th>#</th><th>Time</th><th>Actor</th><th>Event</th><th>Entity</th><th>Run</th><th>Payload</th></tr></thead><tbody>
+  ${list.map(e => `<tr><td>${esc(e.id)}</td><td>${when(e.ts)}</td><td>${esc(e.actor)}</td><td class="mono">${esc(e.event_type)}</td><td>${esc(e.entity_type)} ${esc(e.entity_id ?? "")}</td><td>${esc(e.run_id ?? "")}</td><td class="mono wrap">${esc(Object.entries(e.payload || {}).map(([k, v]) => k + "=" + v).join("  "))}</td></tr>`).join("")}
+  </tbody></table></div>`;
+  $("#ft").onchange = () => { location.hash = "#/audit" + ($("#ft").value ? "?type=" + $("#ft").value : ""); };
+}
+
+window.addEventListener("hashchange", () => { closeDrawer(); render(); });
+if (state.key) { login(state.key).catch(() => { state.key = null; render(); }); } else { render(); }
+</script>
+</body>
+</html>

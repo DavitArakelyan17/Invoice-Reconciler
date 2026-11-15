@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: reconciler
+  datasource:
+    url: jdbc:postgresql://localhost:5432/reconciler?reWriteBatchedInserts=true
+    username: reconciler
+    password: reconciler
+  flyway:
+    enabled: true
+  batch:
+    jdbc:
+      initialize-schema: always   # Spring Batch metadata tables (job repository)
+    job:
+      enabled: false              # jobs start only via the REST API (M8), never at boot
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+reconciler:
+  security:
+    enabled: true
+    operator-key: ${RECONCILER_OPERATOR_KEY:dev-operator-key}
+    reviewer-key: ${RECONCILER_REVIEWER_KEY:dev-reviewer-key}
+    auditor-key: ${RECONCILER_AUDITOR_KEY:dev-auditor-key}
+  fx:
+    max-age-days: 7
+  batch:
+    client-page-size: 200
+    resolve-chunk-size: 500
+    parallel-decisions: false
+    posting-threads: 4        # pages written in parallel (1 = strictly sequential)
+  fault:
+    fail-after-batches: 0

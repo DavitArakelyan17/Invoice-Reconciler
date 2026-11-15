@@ -1,0 +1,5 @@
+statement_account,bank_txn_id,booking_date,value_date,amount,currency,payer_account,payer_name,reference
+DEMO-STMT-F1,TF-0001,2026-11-14,2026-11-14,1250.00,EUR,,Zenith Bridge Robotics GmbH,DEMO-F-001
+DEMO-STMT-F1,TF-0002,2026-11-14,2026-11-14,830.50,EUR,,Pioneer Mil Logistics SA,
+DEMO-STMT-F1,TF-0003,2026-11-14,2026-11-14,77.00,EUR,,Unknown Trading Co,thanks
+DEMO-STMT-F1,TF-0004,2026-13-45,2026-11-14,10.00,EUR,,Broken Row Ltd,
